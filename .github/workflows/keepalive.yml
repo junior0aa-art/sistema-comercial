@@ -1,9 +1,9 @@
 
-name: Supabase Keepalive
+name: Supabase Keepalive Diário
 
 on:
   schedule:
-    - cron: '0 8 */3 * *'
+    - cron: '0 8 * * *'
   workflow_dispatch:
 
 jobs:
