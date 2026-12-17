@@ -245,7 +245,7 @@ textarea{resize:vertical;min-height:52px}
 
 /* ── Comprovante não fiscal ───────────────────────────── */
 .receipt-preview{width:330px;max-width:100%;margin:0 auto;background:#fff;color:#111;border:1px solid var(--bdr);padding:18px 16px;font-family:"Courier New",monospace;font-size:11px;line-height:1.45}
-.receipt-head{text-align:center;border-bottom:1px dashed #777;padding-bottom:10px;margin-bottom:9px}.receipt-logo{display:block;max-width:100px;max-height:52px;object-fit:contain;margin:0 auto 7px}.receipt-company{font-size:15px;font-weight:700;word-break:break-word}.receipt-sub{font-size:10px;color:#555}.receipt-row{display:flex;justify-content:space-between;gap:10px}.receipt-items{border-top:1px dashed #777;border-bottom:1px dashed #777;margin:9px 0;padding:7px 0}.receipt-item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin:4px 0}.receipt-item-name{word-break:break-word}.receipt-item-meta{color:#444;text-align:right;white-space:nowrap}.receipt-total{font-size:15px;font-weight:700;margin-top:6px}.receipt-foot{text-align:center;border-top:1px dashed #777;margin-top:10px;padding-top:9px;font-size:10px;color:#444}.receipt-actions{display:flex;gap:8px;justify-content:center;margin-top:14px}.receipt-actions .btn{min-width:130px;justify-content:center}
+.receipt-head{text-align:center;border-bottom:1px dashed #777;padding-bottom:10px;margin-bottom:9px}.receipt-logo{display:block;max-width:100px;max-height:52px;object-fit:contain;margin:0 auto 7px}.receipt-company{font-size:15px;font-weight:700;word-break:break-word}.receipt-sub{font-size:10px;color:#555}.receipt-delivery{border:1px dashed #777;padding:5px;margin:7px 0;word-break:break-word}.receipt-row{display:flex;justify-content:space-between;gap:10px}.receipt-items{border-top:1px dashed #777;border-bottom:1px dashed #777;margin:9px 0;padding:7px 0}.receipt-item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin:4px 0}.receipt-item-name{word-break:break-word}.receipt-item-meta{color:#444;text-align:right;white-space:nowrap}.receipt-total{font-size:15px;font-weight:700;margin-top:6px}.receipt-foot{text-align:center;border-top:1px dashed #777;margin-top:10px;padding-top:9px;font-size:10px;color:#444}.receipt-actions{display:flex;gap:8px;justify-content:center;margin-top:14px}.receipt-actions .btn{min-width:130px;justify-content:center}
 #pdv-receipt-print{display:none}
 @media print{
   body *{visibility:hidden!important}
@@ -2938,19 +2938,23 @@ async function rPdv() {
       _pdvProdutos = await carregarAgendamentosPdvBarbearia();
       document.getElementById('pdv-subtitulo').innerHTML='<i class="ti ti-calendar-check"></i> Agendamentos concluídos · Clique para lançar no caixa';
     } else if (_isOnline) {
-      const res = await sb.from('produtos').select('*').eq('workspace_id',wsId()).order('nome');
-      if (res.error) throw res.error;
       if (segmentoRestAtivo()) {
+        // No restaurante, o PDV avulso usa exclusivamente o cardápio.
         const rp=await sb.from('rest_produtos').select('*').eq('workspace_id',wsId()).eq('status','ativo').eq('venda_rapida_restaurante',true).order('nome');
         if (rp.error) throw rp.error;
-        const genericos=(res.data||[]).filter(p=>p.venda_rapida_restaurante);
-        const cardapio=(rp.data||[]).map(p=>({...p,id:'rest-avulso-'+p.id,is_restaurante_avulso:true,estoque:999,codigo:'REST-'+String(p.id).slice(-6).toUpperCase()}));
-        _pdvProdutos=[...genericos,...cardapio];
-      } else _pdvProdutos=(res.data||[]).filter(p=>produtoDoModulo(p)&&p.venda_rapida_restaurante===true);
+        _pdvProdutos=(rp.data||[]).map(p=>({...p,id:'rest-avulso-'+p.id,is_restaurante_avulso:true,estoque:999,codigo:'REST-'+String(p.id).slice(-6).toUpperCase()}));
+      } else {
+        const res = await sb.from('produtos').select('*').eq('workspace_id',wsId()).order('nome');
+        if (res.error) throw res.error;
+        _pdvProdutos=(res.data||[]).filter(p=>produtoDoModulo(p)&&p.venda_rapida_restaurante===true);
+      }
       _produtos = _pdvProdutos;
     } else {
-      _pdvProdutos = (await idbGetAll('produtos')).filter(p=>p.workspace_id===wsId()&&produtoDoModulo(p)&&p.venda_rapida_restaurante===true);
-      if(segmentoRestAtivo()){const cardapio=(await idbGetAll('rest_produtos')).filter(p=>p.workspace_id===wsId()&&p.status==='ativo'&&p.venda_rapida_restaurante).map(p=>({...p,id:'rest-avulso-'+p.id,is_restaurante_avulso:true,estoque:999,codigo:'REST-'+String(p.id).slice(-6).toUpperCase()}));_pdvProdutos=[..._pdvProdutos,...cardapio];}
+      if(segmentoRestAtivo()) {
+        _pdvProdutos=(await idbGetAll('rest_produtos')).filter(p=>p.workspace_id===wsId()&&p.status==='ativo'&&p.venda_rapida_restaurante).map(p=>({...p,id:'rest-avulso-'+p.id,is_restaurante_avulso:true,estoque:999,codigo:'REST-'+String(p.id).slice(-6).toUpperCase()}));
+      } else {
+        _pdvProdutos=(await idbGetAll('produtos')).filter(p=>p.workspace_id===wsId()&&produtoDoModulo(p)&&p.venda_rapida_restaurante===true);
+      }
       _pdvProdutos.sort((a,b)=>(a.nome||'').localeCompare(b.nome||''));
     }
     if (_isOnline && !pdvBarbeariaAtivo()) { try { await idbClear('produtos'); for (const p of _pdvProdutos) await idbPut('produtos',p); } catch(e) {} }
@@ -3048,7 +3052,15 @@ async function concluirPdv(){
     let pagamentosDetalhados=true;for(const p of pdvPagamentos){try{await dbInsert('venda_pagamentos',{venda_id:v.id,workspace_id:wsId(),metodo:p.metodo,valor:Number(p.valor||0),valor_recebido:p.metodo==='Dinheiro'?received:null,troco:p.metodo==='Dinheiro'?Math.max(0,received-cashTotal):0});}catch(e){pagamentosDetalhados=false;console.warn('Pagamentos divididos: execute supabase_pix_pagamentos.sql',e);}}
     for(const p of pdvPagamentos.filter(x=>x.metodo!=='A prazo'))await dbInsert('lancamentos',{workspace_id:wsId(),descricao:'Venda '+String(v.id).slice(-6)+' - '+p.metodo,tipo:'receita',categoria:'Vendas',valor:Number(p.valor||0),data,status:'confirmado',metodo:p.metodo});
     if(hasDue){const due=pdvPagamentos.filter(x=>x.metodo==='A prazo').reduce((a,p)=>a+Number(p.valor||0),0);await dbInsert('contas_receber',{workspace_id:wsId(),cliente_id:cliId,descricao:'Venda '+String(v.id).slice(-6),vencimento:document.getElementById('pdv-venc').value||data,valor:due,status:'aberto',categoria:'Venda'});}
-    const clienteSelecionado=document.getElementById('pdv-cli');if(!pagamentosDetalhados)mostrarToast('Venda salva. Execute a migração SQL para registrar o detalhamento dos pagamentos.','error');prepararComprovantePdv({venda:v,itens:iV.map(it=>({...it})),data,total,descontoTipo:descTipo,descontoInformado:descInformado,pagamentos:pdvPagamentos,recebido:received,cliente:{nome:clienteSelecionado?.selectedOptions?.[0]?.textContent||'Consumidor final'}});fecharPdvFechamento();pdvLimpar();await rPdv();updBadges();abrirComprovantePdv();mostrarToast('Venda finalizada com sucesso!','success');
+    const clienteSelecionado=document.getElementById('pdv-cli');
+    let clienteDados={nome:clienteSelecionado?.selectedOptions?.[0]?.textContent||'Consumidor final'};
+    if(cliId){
+      try{
+        const cr=_isOnline?await sb.from('clientes').select('id,nome,endereco,cidade,uf,telefone').eq('id',cliId).eq('workspace_id',wsId()).maybeSingle():{data:(await idbGetAll('clientes')).find(c=>String(c.id)===String(cliId)&&c.workspace_id===wsId())};
+        if(cr?.data)clienteDados={...clienteDados,...cr.data};
+      }catch(e){console.warn('Endereço do cliente não carregado:',e.message);}
+    }
+    if(!pagamentosDetalhados)mostrarToast('Venda salva. Execute a migração SQL para registrar o detalhamento dos pagamentos.','error');prepararComprovantePdv({venda:v,itens:iV.map(it=>({...it})),data,total,descontoTipo:descTipo,descontoInformado:descInformado,pagamentos:pdvPagamentos,recebido:received,cliente:clienteDados});fecharPdvFechamento();pdvLimpar();await rPdv();updBadges();abrirComprovantePdv();mostrarToast('Venda finalizada com sucesso!','success');
   }catch(e){const raw=String(e?.message||e||'Erro desconhecido');const msg=/fetch|network|comunicação/i.test(raw)?'Sem comunicação com o servidor. Verifique a internet e tente novamente.':/relation .* does not exist|venda_pagamentos/i.test(raw)?'A migração de pagamentos divididos ainda não foi executada no Supabase.':raw;document.getElementById('a-pdv-checkout').innerHTML=`<div class="alrt ad"><i class="ti ti-alert-circle"></i>Erro ao concluir: ${escapeHtml(msg)}</div>`;}
   _operacaoEmAndamento=false;btn.disabled=false;btn.innerHTML='<i class="ti ti-check"></i>Confirmar venda';
 }
@@ -3059,8 +3071,11 @@ function prepararComprovantePdv({venda,itens,data,total,descontoTipo='valor',des
   const logo=/^data:image\//.test(rawLogo)?`<img class="receipt-logo" src="${rawLogo}" alt="Logo">`:'';
   const troco=pagamentos.filter(p=>p.metodo==='Dinheiro').reduce((a,p)=>a+Math.max(0,(recebido||0)-Number(p.valor||0)),0);
   const clienteNome=cliente?.nome||'Consumidor final';
+  const clienteEndereco=[cliente?.endereco,cliente?.cidade,cliente?.uf].filter(Boolean).join(' · ');
+  const clienteContato=cliente?.telefone||'';
+  const deliveryHtml=(clienteEndereco||clienteContato)?`<div class="receipt-delivery"><b>Entrega:</b>${clienteEndereco?`<br>${escapeHtml(clienteEndereco)}`:''}${clienteContato?`<br>Tel.: ${escapeHtml(clienteContato)}`:''}</div>`:'';
   preview.innerHTML=`<div class="receipt-head">${logo}<div class="receipt-company">${escapeHtml(WS?.nome||'Sistema Comercial')}</div><div class="receipt-sub">COMPROVANTE NÃO FISCAL</div><div class="receipt-sub">Venda #${escapeHtml(String(venda?.id||'').slice(-8))} · ${escapeHtml(data)}</div></div>
-    <div class="receipt-row"><span>Cliente:</span><b>${escapeHtml(clienteNome)}</b></div>
+    <div class="receipt-row"><span>Cliente:</span><b>${escapeHtml(clienteNome)}</b></div>${deliveryHtml}
     <div class="receipt-items">${itens.map(it=>`<div class="receipt-item"><span class="receipt-item-name">${escapeHtml(it.nome_produto)}<br><small>${it.quantidade} × ${R(it.preco_unitario)}</small></span><b class="receipt-item-meta">${R(it.quantidade*it.preco_unitario)}</b></div>`).join('')}</div>
     <div class="receipt-row"><span>Subtotal</span><span>${R(itens.reduce((s,it)=>s+it.quantidade*it.preco_unitario,0))}</span></div>
     ${Number(venda?.desconto||0)>0?`<div class="receipt-row"><span>Desconto${descontoTipo==='percentual'?` (${String(descontoInformado).replace('.',',')}%)`:''}</span><span>- ${R(venda.desconto)}</span></div>`:''}
