@@ -514,7 +514,7 @@ textarea{resize:vertical;min-height:52px}
           </div>
           <div class="card pdv-cart">
             <div class="card-hd"><div class="ct"><i class="ti ti-shopping-cart"></i>Carrinho</div><button class="btn sm" onclick="pdvLimpar()">Limpar</button></div>
-            <div class="f" style="margin-bottom:10px"><label>Cliente (opcional)</label><select id="pdv-cli"><option value="">Consumidor final</option></select></div>
+            <div class="f" style="margin-bottom:10px"><label>Cliente (opcional)</label><div style="display:flex;gap:6px"><select id="pdv-cli" style="flex:1"><option value="">Consumidor final</option></select><button type="button" class="btn sm" onclick="abrirCadastroRapidoPdv()" title="Cadastrar cliente rapidamente"><i class="ti ti-user-plus"></i>Novo</button></div></div>
             <div id="pdv-cart-body" class="pdv-cart-body"><div class="pdv-empty">Nenhum produto adicionado.</div></div>
             <div class="pdv-totals"><div class="pdv-total-row"><span>Subtotal</span><b id="pdv-subtotal">R$ 0,00</b></div><div class="f" style="margin:8px 0"><label>Desconto</label><div style="display:grid;grid-template-columns:minmax(105px,.8fr) minmax(0,1.2fr);gap:7px"><select id="pdv-desc-tipo" onchange="renderPdvCarrinho()"><option value="valor">Valor (R$)</option><option value="percentual">Porcentagem (%)</option></select><input id="pdv-desc" type="number" min="0" step="0.01" value="0" oninput="renderPdvCarrinho()" placeholder="0,00"></div></div><div class="pdv-total-row grand"><span>Total</span><strong id="pdv-total">R$ 0,00</strong></div></div>
             <div class="pdv-cart-actions"><button class="btn" onclick="pdvLimpar()"><i class="ti ti-trash"></i>Cancelar</button><button class="btn bp" onclick="abrirPdvFechamento()"><i class="ti ti-cash"></i>Fechar venda</button></div>
@@ -756,6 +756,8 @@ textarea{resize:vertical;min-height:52px}
     <div class="f"><label>Telefone</label><input id="c-tel"></div>
     <div class="f"><label>E-mail</label><input id="c-em" type="email"></div>
     <div class="f s2"><label>Endereço</label><input id="c-end"></div>
+    <div class="f"><label>Complemento</label><input id="c-comp" placeholder="Apto, casa, sala..."></div>
+    <div class="f"><label>Ponto de referência</label><input id="c-ref" placeholder="Próximo a..."></div>
     <div class="f"><label>Cidade</label><input id="c-cid"></div>
     <div class="f"><label>UF</label><select id="c-uf"><option value="">—</option><option>BA</option><option>SP</option><option>RJ</option><option>MG</option><option>RS</option><option>PR</option><option>SC</option><option>CE</option><option>PE</option><option>GO</option><option>DF</option><option>AM</option><option>PA</option><option>MT</option><option>MS</option><option>ES</option><option>RN</option><option>PB</option><option>AL</option><option>SE</option><option>PI</option><option>MA</option><option>TO</option><option>RO</option><option>AC</option><option>RR</option><option>AP</option></select></div>
     <div class="f"><label>Limite de crédito (R$)</label><input id="c-lim" type="number" min="0" step="0.01" value="0"></div>
@@ -830,6 +832,21 @@ textarea{resize:vertical;min-height:52px}
     <div class="f" style="margin-top:12px"><label>Observações</label><textarea id="pdv-ob" placeholder="Observação da venda (opcional)"></textarea></div>
   </div>
   <div class="mf"><button class="btn" onclick="fecharPdvFechamento()">Voltar</button><button class="btn bp" id="btn-pdv-concluir" onclick="concluirPdv()"><i class="ti ti-check"></i>Confirmar venda</button></div>
+</div></div>
+
+<!-- Cadastro rápido de cliente pelo PDV -->
+<div class="mw" id="mw-pdv-cliente-rapido"><div class="mo">
+  <div class="mh"><h2><i class="ti ti-user-plus"></i> Cadastro rápido</h2><button class="xb" onclick="fecharM('pdv-cliente-rapido')">&times;</button></div>
+  <div class="mb"><div id="a-pdv-cliente-rapido"></div><p style="font-size:12px;color:var(--txt2);margin:0 0 12px">Cadastre somente os dados necessários para concluir o atendimento e a entrega.</p><div class="fg">
+    <div class="f s2"><label>Nome *</label><input id="qcli-nm" placeholder="Nome do cliente"></div>
+    <div class="f"><label>Telefone / WhatsApp</label><input id="qcli-tel" inputmode="tel"></div>
+    <div class="f s2"><label>Endereço</label><input id="qcli-end" placeholder="Rua, número, bairro"></div>
+    <div class="f"><label>Complemento</label><input id="qcli-comp" placeholder="Apto, casa, sala..."></div>
+    <div class="f"><label>Ponto de referência</label><input id="qcli-ref" placeholder="Próximo a..."></div>
+    <div class="f"><label>Cidade</label><input id="qcli-cid"></div>
+    <div class="f"><label>UF</label><select id="qcli-uf"><option value="">—</option><option>BA</option><option>SP</option><option>RJ</option><option>MG</option><option>PR</option><option>PE</option><option>CE</option><option>RS</option><option>SC</option><option>GO</option><option>DF</option></select></div>
+  </div></div>
+  <div class="mf"><button class="btn" onclick="fecharM('pdv-cliente-rapido')">Cancelar</button><button class="btn bp" id="btn-pdv-cliente-rapido" onclick="salvarCadastroRapidoPdv()"><i class="ti ti-check"></i>Salvar e selecionar</button></div>
 </div></div>
 
 <!-- Comprovante não fiscal -->
@@ -2060,6 +2077,7 @@ async function openCli(id=null) {
   document.getElementById('c-tp').value='Pessoa física';
   document.getElementById('c-st').value='Ativo';
   document.getElementById('c-uf').value='';
+  document.getElementById('c-comp').value='';document.getElementById('c-ref').value='';
   if (id) {
     const c = _clientes.find(x=>x.id===id);
     if (c) {
@@ -2069,6 +2087,8 @@ async function openCli(id=null) {
       document.getElementById('c-tel').value = c.telefone||'';
       document.getElementById('c-em').value  = c.email||'';
       document.getElementById('c-end').value = c.endereco||'';
+      document.getElementById('c-comp').value = c.complemento||'';
+      document.getElementById('c-ref').value = c.ponto_referencia||'';
       document.getElementById('c-cid').value = c.cidade||'';
       document.getElementById('c-uf').value  = c.uf||'';
       document.getElementById('c-lim').value = c.limite_credito||0;
@@ -2077,6 +2097,18 @@ async function openCli(id=null) {
     }
   }
   abrirM('cli');
+}
+
+function abrirCadastroRapidoPdv(){
+  ['qcli-nm','qcli-tel','qcli-end','qcli-comp','qcli-ref','qcli-cid'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});
+  document.getElementById('qcli-uf').value='';document.getElementById('a-pdv-cliente-rapido').replaceChildren();abrirM('pdv-cliente-rapido');
+  setTimeout(()=>document.getElementById('qcli-nm')?.focus(),80);
+}
+async function salvarCadastroRapidoPdv(){
+  const nome=document.getElementById('qcli-nm').value.trim();if(!nome){document.getElementById('a-pdv-cliente-rapido').innerHTML='<div class="alrt ad">Informe o nome do cliente.</div>';return;}
+  const btn=document.getElementById('btn-pdv-cliente-rapido');btn.disabled=true;
+  const payload={nome,codigo:await proximoCodigo('cli'),telefone:document.getElementById('qcli-tel').value.trim(),endereco:document.getElementById('qcli-end').value.trim(),complemento:document.getElementById('qcli-comp').value.trim(),ponto_referencia:document.getElementById('qcli-ref').value.trim(),cidade:document.getElementById('qcli-cid').value.trim(),uf:document.getElementById('qcli-uf').value,tipo:'Pessoa física',status:'Ativo',limite_credito:0,observacoes:'Cadastro rápido realizado no PDV',filial_id:FILIAL?.id||null,segmento:segmentoClienteAtual()};
+  try{const c=_isOnline?await dbInsert('clientes',{workspace_id:wsId(),...payload}):await dbInsert('clientes',{workspace_id:wsId(),...payload});const sel=document.getElementById('pdv-cli');if(sel){const op=document.createElement('option');op.value=c.id;op.textContent=c.nome;sel.appendChild(op);sel.value=c.id;}fecharM('pdv-cliente-rapido');mostrarToast('Cliente cadastrado e selecionado na venda.','success');}catch(e){document.getElementById('a-pdv-cliente-rapido').innerHTML=`<div class="alrt ad">Erro ao cadastrar: ${escapeHtml(e.message)}</div>`;}finally{btn.disabled=false;}
 }
 
 async function salvarCli() {
@@ -2096,6 +2128,8 @@ async function salvarCli() {
       telefone:      document.getElementById('c-tel').value.trim(),
       email:         document.getElementById('c-em').value.trim(),
       endereco:      document.getElementById('c-end').value.trim(),
+      complemento:  document.getElementById('c-comp').value.trim(),
+      ponto_referencia: document.getElementById('c-ref').value.trim(),
       cidade:        document.getElementById('c-cid').value.trim(),
       uf:            document.getElementById('c-uf').value,
       limite_credito:parseFloat(document.getElementById('c-lim').value)||0,
